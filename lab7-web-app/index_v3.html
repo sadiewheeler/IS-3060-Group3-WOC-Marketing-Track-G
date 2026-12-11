@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A basic invoice tracking dashboard for flooring subcontractors and homebuilders.">
+  <title>FloorTrack | Invoice Approval &amp; Payment — Version 3</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root{--navy:#243746;--blue:#416b83;--light-blue:#eaf1f5;--background:#f5f7f9;--text:#283642;--muted:#697985}
+    body{font-family:Arial,Helvetica,sans-serif;background:var(--background);color:var(--text);line-height:1.6}
+    html{scroll-behavior:smooth;scroll-padding-top:80px}
+    .navbar{background:var(--navy)}.navbar-brand{font-size:1.4rem;font-weight:700;letter-spacing:.3px}.navbar .nav-link{color:#e8eef2;margin-left:12px}.navbar .nav-link:hover{color:#fff}
+    .hero{background:linear-gradient(120deg,#243746,#416b83);color:#fff;padding:90px 0}.hero h1{font-weight:700;font-size:clamp(2rem,5vw,3.5rem);max-width:760px}.hero p{color:#e2eaf0;max-width:700px;font-size:1.1rem}.btn-light{color:var(--navy);font-weight:600}
+    .section-padding{padding:65px 0}.section-heading{font-weight:700;color:var(--navy)}.section-intro{color:var(--muted);max-width:750px}
+    .summary-card{background:#fff;border:1px solid #e1e7eb;border-radius:12px;padding:22px;height:100%;box-shadow:0 3px 12px rgba(36,55,70,.04)}.summary-label{color:var(--muted);font-size:.9rem}.summary-number{color:var(--navy);font-size:2rem;font-weight:700}
+    .content-panel{background:#fff;border:1px solid #e1e7eb;border-radius:12px;padding:26px;height:100%}.process-step{border-left:3px solid var(--blue);padding-left:16px;margin-bottom:22px}.process-step:last-child{margin-bottom:0}.process-step h3{font-size:1.05rem;font-weight:700}.process-step p{color:var(--muted);margin-bottom:0}
+    .status{display:inline-block;padding:5px 10px;border-radius:20px;font-size:.78rem;font-weight:700;white-space:nowrap}.status-pending{background:#fff0cf;color:#805600}.status-review{background:#dcecfb;color:#205a88}.status-approved{background:#d9f1e3;color:#17683b}.status-paid{background:#e8e8ed;color:#454552}
+    /* V2 improvement 1: visually isolate filters so they don't crowd text. */
+    .invoice-filters{background:#f7f9fb;border:1px solid #e1e7eb;border-radius:10px;padding:16px;margin-bottom:20px}
+    .invoice-filters .form-select,.invoice-filters .form-control{min-height:44px}
+    .filter-help{color:var(--muted);font-size:.85rem;margin:6px 0 0}
+    /* V3 improvement 1: clear builder-verification panel and access notice. */
+    .builder-access-panel{background:#f7f9fb;border:1px solid #dbe4ea;border-radius:12px;padding:22px}
+    .access-notice{border-left:4px solid var(--blue);background:#eef5f8;padding:12px 14px;border-radius:6px}
+    .builder-view-label{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+    /* V3 improvement 2: notes are easy to scan and edit on small screens. */
+    .note-details{min-width:220px}
+    .note-summary{white-space:pre-wrap;overflow-wrap:anywhere}
+    .table-responsive{border-radius:8px;overflow-x:auto}.table{vertical-align:middle;margin-bottom:0}.table thead th{background:#eef2f5;color:var(--navy);font-size:.85rem;white-space:nowrap}.table td{padding-top:16px;padding-bottom:16px}
+    .update-item{padding:16px 0;border-bottom:1px solid #e7ecef}.update-item:last-child{border-bottom:none}.update-date{color:var(--blue);font-size:.8rem;font-weight:700;text-transform:uppercase}
+    .contact-section{background:var(--light-blue)}footer{background:var(--navy);color:#e8eef2;padding:28px 0}footer a{color:#fff;text-decoration:none}footer a:hover{text-decoration:underline}
+    @media(max-width:767px){.hero{padding:65px 0}.section-padding{padding:45px 0}.content-panel{padding:18px}}
+  </style>
+</head>
+<body>
+  <!-- Navigation bar -->
+  <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="#home">FloorTrack</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="mainNavigation">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="#home">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="#about">About</a></li>
+          <li class="nav-item"><a class="nav-link" href="#updates">Process Updates</a></li>
+          <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero section -->
+  <header class="hero" id="home">
+    <div class="container"><div class="row align-items-center g-4"><div class="col-lg-9">
+      <p class="text-uppercase fw-bold mb-2">Flooring Subcontractor Invoice Management</p>
+      <h1>From completed installation to payment.</h1>
+      <p class="mt-4">FloorTrack provides a simple way to monitor invoices submitted by flooring subcontractors to homebuilders. Track approval progress, identify outstanding invoices, and improve visibility into payment delays.</p>
+      <a href="#invoices" class="btn btn-light btn-lg mt-3">View Invoice Status</a>
+    </div></div></div>
+  </header>
+
+  <main>
+    <!-- V3 IMPROVEMENT 1: Builder verification / role-based invoice view.
+         This is a client-side demonstration only, not secure authentication.
+         In production, access must be enforced by a server and each builder's
+         account must be verified before invoice data is returned. -->
+    <section class="section-padding pb-0" id="builderAccess">
+      <div class="container">
+        <div class="builder-access-panel">
+          <div class="row g-4 align-items-end">
+            <div class="col-lg-5">
+              <div class="builder-view-label mb-2">Builder invoice access</div>
+              <h2 class="h4 section-heading mb-2">View invoices for one builder</h2>
+              <p class="text-muted mb-0">Select a demo builder profile to limit the invoice list to that builder's records.</p>
+            </div>
+            <div class="col-lg-4">
+              <label for="builderFilter" class="form-label fw-bold">Verify builder profile</label>
+              <select class="form-select" id="builderFilter">
+                <option value="all">Subcontractor view — all builders</option>
+                <option value="Canyon Ridge Homes">Canyon Ridge Homes</option>
+                <option value="Wasatch View Estates">Wasatch View Estates</option>
+                <option value="Summit Residential">Summit Residential</option>
+                <option value="Aspen Creek Builders">Aspen Creek Builders</option>
+              </select>
+            </div>
+            <div class="col-lg-3">
+              <div class="access-notice small" id="accessNotice" aria-live="polite">
+                <strong>Demo mode:</strong> builder selection is a visual filter, not a secure login.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard summary cards and invoice register -->
+    <section class="section-padding" id="invoices">
+      <div class="container">
+        <div class="mb-4"><h2 class="section-heading">Invoice Overview</h2><p class="section-intro">A snapshot of invoices moving through the approval and payment process. The figures below use sample data for demonstration purposes.</p></div>
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg-3"><div class="summary-card"><div class="summary-label">Total Invoices</div><div class="summary-number" id="totalCount">6</div><small class="text-muted">All recorded invoices</small></div></div>
+          <div class="col-6 col-lg-3"><div class="summary-card"><div class="summary-label">Awaiting Approval</div><div class="summary-number" id="pendingCount">2</div><small class="text-muted">Submitted, not approved</small></div></div>
+          <div class="col-6 col-lg-3"><div class="summary-card"><div class="summary-label">Under Review</div><div class="summary-number" id="reviewCount">1</div><small class="text-muted">Being reviewed</small></div></div>
+          <div class="col-6 col-lg-3"><div class="summary-card"><div class="summary-label">Approved, Unpaid</div><div class="summary-number" id="approvedCount">1</div><small class="text-muted">Payment outstanding</small></div></div>
+        </div>
+        <div class="content-panel">
+          <div class="mb-3">
+            <h3 class="h5 fw-bold mb-1">Invoice Register</h3>
+            <p class="text-muted small mb-0">Example projects, dates, and balances</p>
+          </div>
+
+          <!-- V2 IMPROVEMENT 1: Isolated filter panel separates controls from text/table. -->
+          <!-- V2 IMPROVEMENT 2: Date range and oldest/newest sorting prioritize aging invoices. -->
+          <div class="invoice-filters">
+            <div class="row g-3 align-items-end">
+              <div class="col-12 col-md-6 col-lg-3">
+                <label for="statusFilter" class="form-label small fw-bold">Filter by status</label>
+                <select class="form-select" id="statusFilter">
+                  <option value="all">All Invoices</option>
+                  <option value="pending">Pending Approval</option>
+                  <option value="review">Under Review</option>
+                  <option value="approved">Approved - Unpaid</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6 col-lg-3">
+                <label for="dateFrom" class="form-label small fw-bold">Invoice date from</label>
+                <input type="date" class="form-control" id="dateFrom">
+              </div>
+              <div class="col-12 col-md-6 col-lg-3">
+                <label for="dateTo" class="form-label small fw-bold">Invoice date to</label>
+                <input type="date" class="form-control" id="dateTo">
+              </div>
+              <div class="col-12 col-md-6 col-lg-3">
+                <label for="dateSort" class="form-label small fw-bold">Sort by invoice date</label>
+                <select class="form-select" id="dateSort">
+                  <option value="oldest">Oldest first</option>
+                  <option value="newest">Newest first</option>
+                </select>
+              </div>
+              <div class="col-12 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                <p class="filter-help mb-0">Combine status and date filters to find invoices that need attention.</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="clearFilters">Clear filters</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="table table-hover" id="invoiceTable"><thead><tr><th scope="col">Invoice #</th><th scope="col">Project / Builder</th><th scope="col">Submitted</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Next Step</th><th scope="col">Install Notes</th></tr></thead><tbody id="invoiceRows"><!-- Invoice records are inserted by JavaScript --></tbody></table></div>
+          <p class="text-muted small mt-3 mb-0" id="filterMessage" aria-live="polite">Showing all invoices.</p>
+
+          <!-- V3 IMPROVEMENT 2: Structured invoice / installation notes form.
+               Notes are stored in this page's JavaScript memory only. -->
+          <div class="border-top mt-4 pt-4">
+            <h3 class="h5 fw-bold mb-1">Invoice &amp; Installation Notes</h3>
+            <p class="text-muted small">Add job-site details to an invoice so accounting and installation teams can clarify work without searching separate email threads.</p>
+            <form id="invoiceNoteForm" class="row g-3">
+              <div class="col-12 col-md-6 col-lg-4">
+                <label for="noteInvoice" class="form-label fw-bold">Invoice</label>
+                <select class="form-select" id="noteInvoice" required>
+                  <option value="">Select an invoice</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-6 col-lg-4">
+                <label for="noteSubdivision" class="form-label fw-bold">Subdivision</label>
+                <input class="form-control" id="noteSubdivision" type="text" placeholder="e.g., Wasatch Meadows" required>
+              </div>
+              <div class="col-12 col-md-6 col-lg-4">
+                <label for="noteHomeNumber" class="form-label fw-bold">Home Number</label>
+                <input class="form-control" id="noteHomeNumber" type="text" placeholder="e.g., Lot 124 / 2876" required>
+              </div>
+              <div class="col-12 col-md-6 col-lg-4">
+                <label for="noteInstallDate" class="form-label fw-bold">Install Date</label>
+                <input class="form-control" id="noteInstallDate" type="date" required>
+              </div>
+              <div class="col-12">
+                <label for="noteInstallDetails" class="form-label fw-bold">Install Details / Notes</label>
+                <textarea class="form-control" id="noteInstallDetails" rows="3" placeholder="Describe rooms, materials, completion details, return visits, punch-list items, or other invoice context." required></textarea>
+              </div>
+              <div class="col-12 d-flex flex-column flex-sm-row gap-2 align-items-sm-center">
+                <button type="submit" class="btn btn-primary">Save Installation Note</button>
+                <span class="text-muted small" id="noteFormStatus" role="status">Notes are temporary and reset when this page is refreshed.</span>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About the process -->
+    <section class="section-padding bg-white" id="about">
+      <div class="container"><div class="row g-4">
+        <div class="col-lg-6"><h2 class="section-heading">About the Process</h2>
+          <p class="section-intro mt-3">Flooring subcontractors complete installation work for homebuilders and then submit invoices for the work performed. Those invoices must move through review, approval, and payment before the subcontractor receives the money owed.</p>
+          <p>When invoices sit in an approval queue or require corrections, payment may be delayed. This creates cash-flow challenges for subcontractors who must cover labor, materials, equipment, and operating expenses while waiting to be paid.</p>
+          <p>A clear invoice tracking process helps both parties understand where an invoice stands, who needs to take action, and what remains before payment.</p>
+        </div>
+        <div class="col-lg-6"><div class="content-panel"><h3 class="h5 fw-bold mb-4">How the Process Works</h3>
+          <div class="process-step"><h3>1. Work Completed</h3><p>The flooring crew finishes installation according to the project requirements.</p></div>
+          <div class="process-step"><h3>2. Invoice Submitted</h3><p>The subcontractor sends the invoice and supporting documentation to the builder.</p></div>
+          <div class="process-step"><h3>3. Invoice Reviewed</h3><p>The builder checks project details, quantities, pricing, and required paperwork.</p></div>
+          <div class="process-step"><h3>4. Approval Granted</h3><p>The responsible person approves the invoice or requests corrections.</p></div>
+          <div class="process-step"><h3>5. Payment Issued</h3><p>The builder processes payment according to the applicable payment terms.</p></div>
+        </div></div>
+      </div></div>
+    </section>
+
+    <!-- Process updates and common workflow issues -->
+    <section class="section-padding" id="updates">
+      <div class="container"><div class="row g-4">
+        <div class="col-lg-7"><h2 class="section-heading">Process Updates</h2><p class="section-intro mt-2">Common checkpoints to monitor in a basic invoice approval workflow.</p>
+          <div class="content-panel mt-4">
+            <div class="update-item"><div class="update-date">Checkpoint 01</div><h3 class="h6 fw-bold mt-2">Confirm Invoice Receipt</h3><p class="text-muted mb-0">Verify that the builder received the invoice and all required supporting documents.</p></div>
+            <div class="update-item"><div class="update-date">Checkpoint 02</div><h3 class="h6 fw-bold mt-2">Follow Up on Pending Approvals</h3><p class="text-muted mb-0">Contact the responsible reviewer when an invoice remains unapproved and its status has not been communicated.</p></div>
+            <div class="update-item"><div class="update-date">Checkpoint 03</div><h3 class="h6 fw-bold mt-2">Resolve Invoice Discrepancies</h3><p class="text-muted mb-0">Address missing paperwork, disputed quantities, or pricing differences promptly.</p></div>
+            <div class="update-item"><div class="update-date">Checkpoint 04</div><h3 class="h6 fw-bold mt-2">Verify Payment</h3><p class="text-muted mb-0">Confirm payment status after approval and follow up on outstanding balances.</p></div>
+          </div>
+        </div>
+        <div class="col-lg-5"><div class="content-panel mt-lg-5"><h3 class="h5 fw-bold">Current Process Challenges</h3>
+          <p class="text-muted">In a basic, manually managed workflow, subcontractors may have limited visibility into invoice progress.</p>
+          <ul class="list-group list-group-flush">
+            <li class="list-group-item px-0"><strong>Delayed approvals</strong><p class="text-muted small mb-0">Invoices can remain with reviewers without a clear completion date.</p></li>
+            <li class="list-group-item px-0"><strong>Limited status visibility</strong><p class="text-muted small mb-0">Follow-up may require repeated emails and phone calls.</p></li>
+            <li class="list-group-item px-0"><strong>Cash-flow uncertainty</strong><p class="text-muted small mb-0">Installers may struggle to plan expenses when payment timing is unclear.</p></li>
+            <li class="list-group-item px-0"><strong>Manual recordkeeping</strong><p class="text-muted small mb-0">Spreadsheets and email threads can make overdue invoices harder to identify.</p></li>
+          </ul>
+          <div class="alert alert-light border mt-4 mb-0"><strong>Process goal:</strong> Improve visibility, accountability, and communication from invoice submission through final payment.</div>
+        </div></div>
+      </div></div>
+    </section>
+
+    <!-- Contact section with a demo-only form -->
+    <section class="section-padding contact-section" id="contact">
+      <div class="container"><div class="row g-4 align-items-start">
+        <div class="col-lg-5"><h2 class="section-heading">Contact Us</h2><p class="mt-3">Have a question about an outstanding invoice, approval status, or payment timeline? Use the contact form to prepare an inquiry.</p>
+          <p class="mb-1"><strong>Email:</strong> <a href="mailto:accounting@example.com">accounting@example.com</a></p>
+          <p class="text-muted small">Demonstration contact information. Replace it with your business details before publishing.</p>
+        </div>
+        <div class="col-lg-7"><div class="content-panel"><form id="contactForm">
+          <div class="mb-3"><label for="contactName" class="form-label">Your Name</label><input type="text" class="form-control" id="contactName" placeholder="Enter your name" required></div>
+          <div class="mb-3"><label for="contactEmail" class="form-label">Email Address</label><input type="email" class="form-control" id="contactEmail" placeholder="you@example.com" required></div>
+          <div class="mb-3"><label for="invoiceNumber" class="form-label">Invoice Number (Optional)</label><input type="text" class="form-control" id="invoiceNumber" placeholder="e.g., FT-2026-101"></div>
+          <div class="mb-3"><label for="contactMessage" class="form-label">Message</label><textarea class="form-control" id="contactMessage" rows="4" placeholder="Describe your invoice question..." required></textarea></div>
+          <button type="submit" class="btn btn-primary">Prepare Inquiry</button>
+          <p class="text-muted small mt-3 mb-0">This demonstration form does not send or store messages.</p>
+          <div class="alert alert-success mt-3 d-none" id="formMessage" role="status"></div>
+        </form></div></div>
+      </div></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer><div class="container"><div class="row align-items-center g-3">
+    <div class="col-md-6"><strong>FloorTrack</strong><p class="small mb-0">Invoice visibility for flooring subcontractors and homebuilders.</p></div>
+    <div class="col-md-6 text-md-end"><a href="#home" class="me-3">Home</a><a href="#about" class="me-3">About</a><a href="#contact">Contact</a><p class="small mt-2 mb-0">&copy; <span id="currentYear"></span> FloorTrack. Demonstration website.</p></div>
+  </div></div></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Sample invoice records for this demonstration. These are not live accounting data.
+    const invoices = [
+      {id:"FT-2026-101",project:"Canyon Ridge Homes",submitted:"2026-10-05",amount:4850.00,status:"pending",nextStep:"Builder approval",subdivision:"Canyon Ridge",homeNumber:"Lot 18",installDate:"2026-10-02",installDetails:"Main level LVP installed; waiting for builder approval."},
+      {id:"FT-2026-102",project:"Wasatch View Estates",submitted:"2026-10-09",amount:3275.50,status:"pending",nextStep:"Builder approval",subdivision:"Wasatch Meadows",homeNumber:"Lot 124",installDate:"2026-10-07",installDetails:"Bedroom carpet installed; verify closet transition strip."},
+      {id:"FT-2026-103",project:"Summit Residential",submitted:"2026-10-12",amount:6120.00,status:"review",nextStep:"Review documentation",subdivision:"Summit Park",homeNumber:"Home 42",installDate:"2026-10-10",installDetails:"Tile and LVP completed; review change order paperwork."},
+      {id:"FT-2026-104",project:"Canyon Ridge Homes",submitted:"2026-10-15",amount:2940.00,status:"approved",nextStep:"Payment processing",subdivision:"Canyon Ridge",homeNumber:"Lot 27",installDate:"2026-10-13",installDetails:"Carpet installation completed; no open punch-list items."},
+      {id:"FT-2026-105",project:"Aspen Creek Builders",submitted:"2026-10-17",amount:5180.75,status:"paid",nextStep:"Payment complete",subdivision:"Aspen Hollow",homeNumber:"Home 9",installDate:"2026-10-15",installDetails:"LVP and carpet installed; payment recorded in demo data."},
+      {id:"FT-2026-106",project:"Wasatch View Estates",submitted:"2026-10-20",amount:1875.00,status:"paid",nextStep:"Payment complete",subdivision:"Wasatch Meadows",homeNumber:"Lot 130",installDate:"2026-10-18",installDetails:"Stair carpet installed; work completed."}
+    ];
+    const statusDetails = {
+      pending:{label:"Pending Approval",className:"status-pending"},
+      review:{label:"Under Review",className:"status-review"},
+      approved:{label:"Approved - Unpaid",className:"status-approved"},
+      paid:{label:"Paid",className:"status-paid"}
+    };
+    function formatCurrency(amount){
+      return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(amount);
+    }
+    function formatDate(dateString){
+      const parts=dateString.split("-").map(Number);
+      const date=new Date(parts[0],parts[1]-1,parts[2]);
+      return date.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+    }
+    // V3 IMPROVEMENT 1: Filter visible invoices by selected builder.
+    // Important: this is a prototype UI filter, not secure identity verification.
+    // Real privacy requires server-side authentication and authorization.
+    function getVisibleInvoices(){
+      const builder=document.getElementById("builderFilter").value;
+      return builder==="all" ? invoices : invoices.filter(invoice=>invoice.project===builder);
+    }
+
+    // V3 IMPROVEMENT 2: Display subdivision, home number, install date, and notes.
+    // V2 date/status filters are retained and combined with builder selection.
+    function renderInvoices(){
+      const statusValue=document.getElementById("statusFilter").value;
+      const fromDate=document.getElementById("dateFrom").value;
+      const toDate=document.getElementById("dateTo").value;
+      const sortOrder=document.getElementById("dateSort").value;
+      const tableBody=document.getElementById("invoiceRows");
+      const message=document.getElementById("filterMessage");
+      const builder=document.getElementById("builderFilter").value;
+      const visibleInvoices=getVisibleInvoices();
+
+      if(fromDate && toDate && fromDate>toDate){
+        tableBody.replaceChildren();
+        const row=document.createElement("tr");
+        const cell=document.createElement("td");
+        cell.colSpan=7;cell.className="text-center text-danger py-4";
+        cell.textContent="The start date must be on or before the end date.";
+        row.appendChild(cell);tableBody.appendChild(row);
+        message.textContent="Please correct the invoice-date range.";
+        return;
+      }
+
+      let filteredInvoices=visibleInvoices.filter(invoice=>{
+        const matchesStatus=statusValue==="all" || invoice.status===statusValue;
+        const matchesFrom=!fromDate || invoice.submitted>=fromDate;
+        const matchesTo=!toDate || invoice.submitted<=toDate;
+        return matchesStatus && matchesFrom && matchesTo;
+      });
+
+      filteredInvoices.sort((a,b)=>{
+        const difference=a.submitted.localeCompare(b.submitted);
+        return sortOrder==="oldest" ? difference : -difference;
+      });
+
+      tableBody.replaceChildren();
+      if(filteredInvoices.length===0){
+        const row=document.createElement("tr");
+        const cell=document.createElement("td");
+        cell.colSpan=7;cell.className="text-center text-muted py-4";
+        cell.textContent="No invoices match these builder, status, and date filters.";
+        row.appendChild(cell);tableBody.appendChild(row);
+      }
+
+      filteredInvoices.forEach(invoice=>{
+        const row=document.createElement("tr");
+        [invoice.id,invoice.project,formatDate(invoice.submitted),formatCurrency(invoice.amount)].forEach(value=>{
+          const cell=document.createElement("td");cell.textContent=value;row.appendChild(cell);
+        });
+        const statusCell=document.createElement("td");
+        const badge=document.createElement("span");
+        badge.className="status "+statusDetails[invoice.status].className;
+        badge.textContent=statusDetails[invoice.status].label;
+        statusCell.appendChild(badge);row.appendChild(statusCell);
+        const nextStepCell=document.createElement("td");
+        nextStepCell.textContent=invoice.nextStep;row.appendChild(nextStepCell);
+
+        const notesCell=document.createElement("td");
+        notesCell.className="note-details";
+        const noteHeading=document.createElement("strong");
+        noteHeading.textContent=(invoice.subdivision || "Subdivision not entered")+
+          " · "+(invoice.homeNumber || "Home number not entered");
+        notesCell.appendChild(noteHeading);
+        const installDate=document.createElement("div");
+        installDate.className="small text-muted";
+        installDate.textContent="Install: "+(invoice.installDate ? formatDate(invoice.installDate) : "Not entered");
+        notesCell.appendChild(installDate);
+        const details=document.createElement("div");
+        details.className="small note-summary mt-1";
+        details.textContent=invoice.installDetails || "No installation notes yet.";
+        notesCell.appendChild(details);
+        row.appendChild(notesCell);
+        tableBody.appendChild(row);
+      });
+
+      const rangeText=(fromDate || toDate) ? " within the selected invoice-date range" : "";
+      const builderText=builder==="all" ? "all builders" : builder;
+      message.textContent="Showing "+filteredInvoices.length+" of "+visibleInvoices.length+
+        " invoices for "+builderText+rangeText+". Sorted "+
+        (sortOrder==="oldest" ? "oldest first." : "newest first.");
+      document.getElementById("accessNotice").textContent=builder==="all"
+        ? "Subcontractor demo view: all sample builder records are visible."
+        : "Demo builder view: showing sample records for "+builder+". This is not secure authentication.";
+    }
+
+    // Refresh results whenever builder, status, date range, or sort changes.
+    ["builderFilter","statusFilter","dateFrom","dateTo","dateSort"].forEach(id=>{
+      document.getElementById(id).addEventListener("change",renderInvoices);
+    });
+
+    document.getElementById("clearFilters").addEventListener("click",function(){
+      document.getElementById("statusFilter").value="all";
+      document.getElementById("dateFrom").value="";
+      document.getElementById("dateTo").value="";
+      document.getElementById("dateSort").value="oldest";
+      document.getElementById("builderFilter").value="all";
+      renderInvoices();
+    });
+
+    // Populate invoice selector for the installation note form.
+    function populateNoteInvoiceOptions(){
+      const select=document.getElementById("noteInvoice");
+      invoices.forEach(invoice=>{
+        const option=document.createElement("option");
+        option.value=invoice.id;
+        option.textContent=invoice.id+" — "+invoice.project;
+        select.appendChild(option);
+      });
+    }
+
+    // V3 IMPROVEMENT 2: Save structured job-site details to the matching sample
+    // invoice and immediately update the invoice register. This is in-memory only.
+    document.getElementById("noteInvoice").addEventListener("change",function(){
+      const invoice=invoices.find(item=>item.id===this.value);
+      if(!invoice) return;
+      document.getElementById("noteSubdivision").value=invoice.subdivision || "";
+      document.getElementById("noteHomeNumber").value=invoice.homeNumber || "";
+      document.getElementById("noteInstallDate").value=invoice.installDate || "";
+      document.getElementById("noteInstallDetails").value=invoice.installDetails || "";
+    });
+
+    document.getElementById("invoiceNoteForm").addEventListener("submit",function(event){
+      event.preventDefault();
+      const invoice=invoices.find(item=>item.id===document.getElementById("noteInvoice").value);
+      if(!invoice) return;
+      invoice.subdivision=document.getElementById("noteSubdivision").value.trim();
+      invoice.homeNumber=document.getElementById("noteHomeNumber").value.trim();
+      invoice.installDate=document.getElementById("noteInstallDate").value;
+      invoice.installDetails=document.getElementById("noteInstallDetails").value.trim();
+      document.getElementById("noteFormStatus").textContent=
+        "Installation note updated for "+invoice.id+". Changes are temporary and reset when the page is refreshed.";
+      renderInvoices();
+    });
+
+    // Keep dashboard summary counts in sync with the sample records.
+    function updateDashboard(){
+      document.getElementById("totalCount").textContent=invoices.length;
+      document.getElementById("pendingCount").textContent=invoices.filter(i=>i.status==="pending").length;
+      document.getElementById("reviewCount").textContent=invoices.filter(i=>i.status==="review").length;
+      document.getElementById("approvedCount").textContent=invoices.filter(i=>i.status==="approved").length;
+    }
+    // Demo form: validate fields and show a local confirmation; no message is sent or saved.
+    document.getElementById("contactForm").addEventListener("submit",function(event){
+      event.preventDefault();
+      const name=document.getElementById("contactName").value.trim();
+      const invoiceNumber=document.getElementById("invoiceNumber").value.trim();
+      const formMessage=document.getElementById("formMessage");
+      formMessage.textContent="Thank you, "+name+". Your inquiry has been prepared locally"+
+        (invoiceNumber?" regarding invoice "+invoiceNumber:"")+
+        ". This demo does not send the message. Please contact your accounting team directly.";
+      formMessage.classList.remove("d-none");
+    });
+    document.getElementById("currentYear").textContent=new Date().getFullYear();
+    populateNoteInvoiceOptions();
+    updateDashboard();
+    renderInvoices();
+  </script>
+</body>
+</html>
